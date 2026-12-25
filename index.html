@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>カリング描画サンプル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#e9eff3; --panel:#ffffff; --panel2:#f2f6f8; --ink:#15222d; --sub:#5a6d7a;
+    --line:#d3dee5; --accent:#0e7c86; --accent-ink:#ffffff; --amber:#c26a08;
+    --good:#177245; --bad:#b42318; --chip:#e2edf1;
+    --shadow:0 10px 28px rgba(21,42,58,.10);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b141d; --panel:#12202d; --panel2:#0f1b27; --ink:#e7f0f6; --sub:#93a9ba;
+      --line:#22384a; --accent:#2bb3bf; --accent-ink:#06222a; --amber:#f0a13c;
+      --good:#4cc38a; --bad:#ff8a7a; --chip:#18303f;
+      --shadow:0 10px 28px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Sans JP","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    -webkit-text-size-adjust:100%;
+  }
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  main{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-size:clamp(24px,4.5vw,38px);line-height:1.25;margin:6px 0 10px;letter-spacing:.01em}
+  .lead{color:var(--sub);line-height:1.75;margin:0 0 14px;max-width:52em;font-size:15px}
+  .lead b{color:var(--ink)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+  .chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;
+    padding:5px 12px;font-size:12.5px;color:var(--sub)}
+  .chip b{color:var(--ink);font-family:"IBM Plex Mono",monospace;font-weight:600}
+
+  .stage{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);gap:16px;align-items:start}
+  .row2{display:grid;grid-template-columns:minmax(280px,420px) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+  @media(max-width:860px){.stage,.row2{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--shadow);padding:16px}
+  .card h2{font-size:15px;margin:0 0 4px}
+  .card .note{color:var(--sub);font-size:12.5px;line-height:1.65;margin:0 0 12px}
+
+  .view-wrap{position:relative;border-radius:12px;overflow:hidden;background:#0f1d29;line-height:0}
+  #view{width:100%;height:auto;display:block;touch-action:none;cursor:grab}
+  #view:active{cursor:grabbing}
+  .view-tag{position:absolute;left:10px;top:10px;background:rgba(8,20,30,.72);color:#eaf4f9;
+    font-size:12px;line-height:1;padding:7px 10px;border-radius:999px;pointer-events:none}
+  .view-tag .mono{color:#7fe3ec}
+  .diff-badge{position:absolute;right:10px;top:10px;background:rgba(8,20,30,.72);color:#b9f0cd;
+    font-size:12px;line-height:1;padding:7px 10px;border-radius:999px;pointer-events:none;font-weight:600}
+  .drag-hint{color:var(--sub);font-size:12.5px;margin:10px 2px 0}
+
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 16px}
+  .seg button,.toggle,.apply{
+    min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;padding:8px 10px;
+  }
+  .seg button small{display:block;font-weight:400;color:var(--sub);font-size:11px;margin-top:2px}
+  .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .seg button[aria-pressed="true"] small{color:var(--accent-ink);opacity:.85}
+  .ctl{margin:0 0 14px}
+  .ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;font-weight:600;margin-bottom:6px}
+  .ctl label output{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--accent);font-size:14px}
+  input[type="range"]{width:100%;min-height:36px;accent-color:var(--accent);margin:0}
+  .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .toggle[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);font:inherit;font-size:13.5px;padding:8px 10px}
+
+  #map{width:100%;height:auto;display:block;border-radius:12px;touch-action:none;cursor:pointer}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--sub)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .sw-kept{background:#2bb3bf}.sw-margin{background:#f0a13c}.sw-culled{background:#5b6d7a;opacity:.55}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .stat .k{font-size:11.5px;color:var(--sub);margin-bottom:3px}
+  .stat .v{font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:600;line-height:1.15}
+  .stat .s{font-size:11.5px;color:var(--sub);margin-top:2px}
+  .stat .s b{color:var(--good)}
+  .bar{height:8px;border-radius:99px;background:var(--chip);overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .15s}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--sub);font-weight:600;font-size:11.5px}
+  th:first-child,td:first-child{text-align:left;white-space:normal}
+  td.num{font-family:"IBM Plex Mono",monospace}
+  tr.sel td{background:var(--chip)}
+  tr.sel td:first-child{font-weight:700}
+  .ok{color:var(--good);font-weight:700}
+  .ng{color:var(--bad);font-weight:700}
+  @media(max-width:620px){.hide-s{display:none} table{font-size:12px} th,td{padding:7px 4px}}
+  .foot{color:var(--sub);font-size:11.5px;line-height:1.7;margin:10px 0 0}
+
+  .pipe{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:6px 0 4px}
+  .pipe .step{flex:1 1 120px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;font-size:13px;font-weight:600;text-align:center;line-height:1.45}
+  .pipe .step small{display:block;font-weight:400;color:var(--sub);font-size:11px;margin-top:3px;line-height:1.5}
+  .pipe .step.hot{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .pipe .arr{align-self:center;color:var(--sub);font-weight:700}
+  @media(max-width:700px){.pipe .arr{display:none}.pipe .step{flex-basis:44%}}
+
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+  @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+  .cols p{color:var(--sub);font-size:13.5px;line-height:1.8;margin:0}
+  .cols p b{color:var(--ink)}
+  .formula{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0;text-align:center}
+  .apply{width:100%;margin-top:2px}
+  .apply:hover,.toggle:hover,.seg button:hover{filter:brightness(1.05)}
+</style>
+</head>
+<body>
+<main>
+  <h1>画角の外を、描かずに済ませる</h1>
+  <p class="lead">
+    カメラの周囲360°に建物を置き、視錐台カリングの有無で<b>処理量</b>と<b>出力の一致</b>をその場で測るサンプルです。
+    中間の3D画像は作らず、3D形状から直接2Dフレームバッファへ描きます。画角外の物体は「削除」ではなく、
+    そのフレームの描画投入から外すだけなので、最終画素はカリングなしと<b>1画素も変わらない</b>はずです。
+  </p>
+  <div class="chips">
+    <span class="chip">物体 <b id="chipObj">–</b></span>
+    <span class="chip">三角形 <b id="chipTri">–</b></span>
+    <span class="chip">配置 <b>360°</b></span>
+    <span class="chip">フレームバッファ <b id="chipRes">320×180</b></span>
+    <span class="chip">シーン seed <b id="chipSeed">1</b></span>
+  </div>
+
+  <div class="stage">
+    <section class="card">
+      <h2>モニター出力（2Dフレームバッファ）</h2>
+      <p class="note">ソフトウェアラスタライザで直接描画しています。表示は拡大表示で、実解像度は上のフレームバッファ寸法です。</p>
+      <div class="view-wrap">
+        <canvas id="view" width="960" height="540" aria-label="描画結果。ドラッグで見回せます"></canvas>
+        <span class="view-tag">経路: <span class="mono" id="viewMode">物体+三角形</span></span>
+        <span class="diff-badge" id="diffBadge">差分 0 px ✓</span>
+      </div>
+      <p class="drag-hint">画面をドラッグすると見回せます（左右=向き、上下=俯角）。下の俯瞰図をタップしても向きが変わります。</p>
+    </section>
+
+    <section class="card">
+      <h2>カリング経路</h2>
+      <p class="note">4経路すべてを毎フレーム実際に描き、カリングなしの出力と画素単位で比較しています。</p>
+      <div class="seg" id="modeSeg" role="group" aria-label="カリング経路">
+        <button type="button" data-mode="none" aria-pressed="false">カリングなし<small>全三角形を投入</small></button>
+        <button type="button" data-mode="object" aria-pressed="false">物体カリング<small>境界球で物体ごと判定</small></button>
+        <button type="button" data-mode="tri" aria-pressed="true">物体+三角形<small>三角形の境界球でも判定</small></button>
+        <button type="button" data-mode="margin" aria-pressed="false">余白あり<small>判定視錐台を広げる</small></button>
+      </div>
+
+      <div class="ctl">
+        <label for="yaw">向き <output id="yawOut">0°</output></label>
+        <input id="yaw" type="range" min="0" max="359" step="1" value="18">
+      </div>
+      <div class="ctl">
+        <label for="pitch">俯角（+で見上げ） <output id="pitchOut">−5°</output></label>
+        <input id="pitch" type="range" min="-25" max="25" step="1" value="-5">
+      </div>
+      <div class="ctl">
+        <label for="fov">水平画角 <output id="fovOut">90°</output></label>
+        <input id="fov" type="range" min="40" max="120" step="1" value="90">
+      </div>
+      <div class="ctl">
+        <label for="margin">判定余白（余白あり経路のみ） <output id="marginOut">9.0°</output></label>
+        <input id="margin" type="range" min="0" max="20" step="0.5" value="9">
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="toggle" id="rotateBtn" aria-pressed="true">自動回転</button>
+        <button type="button" class="toggle" id="wireBtn" aria-pressed="false">ワイヤーフレーム</button>
+        <button type="button" class="toggle" id="seedBtn">シーン再生成</button>
+        <select id="resSel" aria-label="フレームバッファ解像度">
+          <option value="256x144">256×144</option>
+          <option value="320x180" selected>320×180</option>
+          <option value="480x270">480×270</option>
+        </select>
+      </div>
+    </section>
+  </div>
+
+  <div class="row2">
+    <section class="card">
+      <h2>俯瞰図（上から見た配置）</h2>
+      <p class="note">扇形が画角、破線が判定余白まで広げた範囲です。物体は消えず、次フレームで画角に入ればそのまま描かれます。</p>
+      <canvas id="map" width="720" height="720" aria-label="俯瞰図。タップで向きを変更"></canvas>
+      <div class="legend">
+        <span><i class="sw sw-kept"></i>画角内・投入</span>
+        <span><i class="sw sw-margin"></i>画角外だが投入（余白／カリングなし）</span>
+        <span><i class="sw sw-culled"></i>カリング</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>処理量と出力一致</h2>
+      <p class="note">選択中の経路の数値です。削減率はカリングなし経路との比較です。</p>
+      <div class="stats">
+        <div class="stat">
+          <div class="k">投入三角形</div>
+          <div class="v" id="stSubmitted">–</div>
+          <div class="s" id="stSubmittedSub">–</div>
+          <div class="bar"><i id="stBar" style="width:100%"></i></div>
+        </div>
+        <div class="stat">
+          <div class="k">クリップ平面評価</div>
+          <div class="v" id="stClip">–</div>
+          <div class="s" id="stClipSub">–</div>
+        </div>
+        <div class="stat">
+          <div class="k">フラグメント候補</div>
+          <div class="v" id="stFrag">–</div>
+          <div class="s">深度判定前の画素数</div>
+        </div>
+        <div class="stat">
+          <div class="k">シェーディング画素</div>
+          <div class="v" id="stShade">–</div>
+          <div class="s">深度判定を通過した画素数</div>
+        </div>
+        <div class="stat">
+          <div class="k">描画時間（この端末）</div>
+          <div class="v" id="stTime">–</div>
+          <div class="s">JSソフトウェア描画の実測</div>
+        </div>
+        <div class="stat">
+          <div class="k">出力ハッシュ / 差分</div>
+          <div class="v mono" id="stHash" style="font-size:15px;padding-top:3px">–</div>
+          <div class="s" id="stDiff">–</div>
+        </div>
+      </div>
+
+      <table aria-label="経路ごとの比較">
+        <thead>
+          <tr>
+            <th>経路</th>
+            <th class="hide-s">球・平面判定</th>
+            <th>投入三角形</th>
+            <th>クリップ評価</th>
+            <th class="hide-s">フラグメント候補</th>
+            <th>差分</th>
+          </tr>
+        </thead>
+        <tbody id="cmpBody"></tbody>
+      </table>
+      <p class="foot">
+        数え方: 球・平面判定＝境界球と視錐台平面の評価回数。クリップ評価＝投入三角形を視錐台6平面で
+        クリップする際の頂点×平面の評価回数。フラグメント候補＝三角形内に入り深度判定へ進んだ画素数。
+        差分＝カリングなし経路のフレームバッファと画素単位で比較した不一致数。
+        描画時間は端末とブラウザに依存するので、再現性のある判定材料は処理回数のカウンタと差分の方です。
+      </p>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>パイプライン</h2>
+    <div class="pipe">
+      <div class="step">3D形状・マテリアル<small>物体と三角形のデータ。消さずに保持</small></div>
+      <div class="arr">→</div>
+      <div class="step hot">視錐台カリング<small>寄与ゼロと判定できるものだけ外す</small></div>
+      <div class="arr">→</div>
+      <div class="step">2D投影・クリップ<small>u, v への数値変換と画角での切り取り</small></div>
+      <div class="arr">→</div>
+      <div class="step">深度判定・色計算<small>手前の面だけが画素に残る</small></div>
+      <div class="arr">→</div>
+      <div class="step">モニター出力<small>必要なのは最終2D画像だけ</small></div>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>なぜ出力が一致するのか</h2>
+      <p>
+        境界球が視錐台の外にある物体・三角形は、どの画素にも寄与しません。その処理を飛ばすのは近似ではなく
+        <b>数式の同値変形</b>なので、最終フレームバッファは変わりません。上の差分が常に 0 px になるのがその確認です。
+        逆に「たぶん見えない」で飛ばすLODや予測オクルージョンは、そこで初めて誤差が入ります。
+      </p>
+    </section>
+    <section class="card">
+      <h2>画角外でも寄与するもの</h2>
+      <p>
+        このサンプルは不透明物体と直接光だけなので、画角外＝寄与ゼロが成り立ちます。実際の描画では
+        <b>影を落とす物体、鏡面反射に映る物体、光源のフレア、透明物体</b>は画角外にあっても最終画素へ寄与し得るため、
+        それぞれ別の判定席が要ります。カリングの条件は「画角外」ではなく「寄与ゼロと判定できること」です。
+      </p>
+    </section>
+    <section class="card">
+      <h2>余白とレイテンシ</h2>
+      <p>速く回るカメラでは、判定から表示までの遅れの分だけ画角がずれます。必要な余白は角速度と遅延の積です。</p>
+      <div class="formula">Δθ = ω × Δt = <span id="latOut">9.0°</span></div>
+      <div class="ctl">
+        <label for="omega">角速度 ω <output id="omegaOut">180°/s</output></label>
+        <input id="omega" type="range" min="0" max="360" step="10" value="180">
+      </div>
+      <div class="ctl">
+        <label for="latency">遅延 Δt <output id="latencyOut">50 ms</output></label>
+        <input id="latency" type="range" min="0" max="120" step="5" value="50">
+      </div>
+      <button type="button" class="apply" id="applyMargin">この余白で「余白あり」経路を見る</button>
+      <p class="foot">余白を広げるほど端のポップインには強くなりますが、投入三角形は増えます。表の「余白あり」行でその増分が測れます。</p>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- deterministic scene ---------- */
+  function mulberry32(seed){
+    var a = seed >>> 0;
+    return function(){
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var PALETTE = [
+    [96,138,168],[70,150,152],[196,164,120],[178,110,88],[120,158,120],
+    [140,128,178],[104,120,140],[200,150,104],[88,140,180],[160,120,130]
+  ];
+  var LIGHT = norm3([-0.45, 0.85, -0.35]);
+  function norm3(v){ var l = Math.hypot(v[0],v[1],v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
+
+  var objects = [], tris = [];
+  function buildScene(seed){
+    var rng = mulberry32(seed * 2654435761);
+    objects = []; tris = [];
+    var N = 420;
+    for (var i = 0; i < N; i++){
+      var ang = rng() * Math.PI * 2;
+      var radius = 9 + Math.pow(rng(), 0.8) * 49;
+      var cx = Math.sin(ang) * radius, cz = -Math.cos(ang) * radius;
+      var w = 1.2 + rng() * 2.2, d = 1.2 + rng() * 2.2;
+      var h = Math.min(11, 1 + rng() * rng() * (4 + radius * 0.14));
+      var rot = rng() * Math.PI;
+      var base = PALETTE[(rng() * PALETTE.length) | 0];
+      var jit = 0.85 + rng() * 0.3;
+      var col = [Math.min(255, base[0]*jit), Math.min(255, base[1]*jit), Math.min(255, base[2]*jit)];
+      var cosR = Math.cos(rot), sinR = Math.sin(rot);
+      var hw = w/2, hd = d/2;
+      var local = [
+        [-hw,0,-hd],[hw,0,-hd],[hw,0,hd],[-hw,0,hd],
+        [-hw,h,-hd],[hw,h,-hd],[hw,h,hd],[-hw,h,hd]
+      ];
+      var verts = local.map(function(p){
+        return [cx + p[0]*cosR + p[2]*sinR, p[1], cz - p[0]*sinR + p[2]*cosR];
+      });
+      var faces = [
+        {q:[4,5,6,7], n:[0,1,0]},
+        {q:[3,2,1,0], n:[0,-1,0]},
+        {q:[0,1,5,4], n:[0,0,-1]},
+        {q:[2,3,7,6], n:[0,0,1]},
+        {q:[1,2,6,5], n:[1,0,0]},
+        {q:[3,0,4,7], n:[-1,0,0]}
+      ];
+      var objIndex = objects.length;
+      objects.push({
+        cx:cx, cz:cz, w:w, d:d, h:h, rot:rot, col:col,
+        center:[cx, h/2, cz],
+        radius: Math.hypot(hw, h/2, hd)
+      });
+      faces.forEach(function(f){
+        var n = [f.n[0]*cosR + f.n[2]*sinR, f.n[1], -f.n[0]*sinR + f.n[2]*cosR];
+        var diff = Math.max(0, n[0]*LIGHT[0] + n[1]*LIGHT[1] + n[2]*LIGHT[2]);
+        var shade = 0.38 + 0.72 * diff;
+        var rgb = [Math.min(255,col[0]*shade+14), Math.min(255,col[1]*shade+16), Math.min(255,col[2]*shade+20)];
+        [[f.q[0],f.q[1],f.q[2]],[f.q[0],f.q[2],f.q[3]]].forEach(function(t){
+          var vs = [verts[t[0]], verts[t[1]], verts[t[2]]];
+          var cen = [(vs[0][0]+vs[1][0]+vs[2][0])/3,
+                     (vs[0][1]+vs[1][1]+vs[2][1])/3,
+                     (vs[0][2]+vs[1][2]+vs[2][2])/3];
+          var r = 0;
+          vs.forEach(function(v){ r = Math.max(r, Math.hypot(v[0]-cen[0], v[1]-cen[1], v[2]-cen[2])); });
+          tris.push({v:vs, rgb:rgb, obj:objIndex, cen:cen, radius:r});
+        });
+      });
+    }
+  }
+
+  /* ---------- state ---------- */
+  var MODES = [
+    {id:"none",   label:"カリングなし"},
+    {id:"object", label:"物体カリング"},
+    {id:"tri",    label:"物体+三角形"},
+    {id:"margin", label:"余白あり"}
+  ];
+  var state = {
+    yaw: 18, pitch: -5, fov: 90, margin: 9, mode: "tri",
+    wire: false, rotate: true, seed: 1, W: 320, H: 180
+  };
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    state.rotate = false;
+  }
+  var CAM = [0, 2.4, 0], NEAR = 0.5, FAR = 95;
+  var FOG = [216, 234, 238];
+
+  function pack(r,g,b){ return (255<<24) | ((b|0)<<16) | ((g|0)<<8) | (r|0); }
+
+  /* ---------- renderer ----------
+     Camera space: x = right, y = up, d = depth in front (positive).
+     Frustum planes g(p) >= 0 means inside. */
+  function render(mode, collectPolys){
+    var W = state.W, H = state.H;
+    var yaw = state.yaw * Math.PI/180, pitch = state.pitch * Math.PI/180;
+    var fwd = [Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
+    /* right = normalize(cross(fwd, worldUp)); cross(fwd,(0,1,0)) = (-fwd.z, 0, fwd.x) */
+    var right = norm3([-fwd[2], 0, fwd[0]]);
+    var up = [
+      right[1]*fwd[2] - right[2]*fwd[1],
+      right[2]*fwd[0] - right[0]*fwd[2],
+      right[0]*fwd[1] - right[1]*fwd[0]
+    ];
+    var tanH = Math.tan(state.fov * Math.PI/360);
+    var tanV = tanH * H / W;
+    var fpx = (W/2) / tanH;
+
+    function toCam(p){
+      var dx = p[0]-CAM[0], dy = p[1]-CAM[1], dz = p[2]-CAM[2];
+      return [
+        dx*right[0] + dy*right[1] + dz*right[2],
+        dx*up[0]    + dy*up[1]    + dz*up[2],
+        dx*fwd[0]   + dy*fwd[1]   + dz*fwd[2]
+      ];
+    }
+    function planeGs(p, tH, tV){
+      return [
+        p[2] - NEAR,
+        FAR - p[2],
+        p[0] + p[2]*tH,
+        -p[0] + p[2]*tH,
+        p[1] + p[2]*tV,
+        -p[1] + p[2]*tV
+      ];
+    }
+    var cnt = {sphere:0, submitted:0, clip:0, frag:0, shade:0, drawnTris:0};
+
+    /* background: sky / ground gradient with horizon from pitch */
+    var fb = new Uint32Array(W*H);
+    var horizon = H/2 + fpx * Math.tan(pitch);
+    for (var y = 0; y < H; y++){
+      var c;
+      if (y < horizon){
+        var t = horizon > 0 ? y / horizon : 1;
+        c = pack(122 + 98*t, 186 + 50*t, 224 + 16*t);
+      } else {
+        var t2 = Math.min(1, (y - horizon) / Math.max(1, H - horizon));
+        c = pack(158 - 52*t2, 178 - 42*t2, 158 - 48*t2);
+      }
+      fb.fill(c, y*W, (y+1)*W);
+    }
+    var depth = new Float32Array(W*H).fill(Infinity);
+
+    /* stage 1: culling */
+    var useObject = mode !== "none";
+    var marginRad = state.margin * Math.PI/180;
+    var cullTanH = mode === "margin" ? Math.tan(state.fov*Math.PI/360 + marginRad) : tanH;
+    var cullTanV = mode === "margin"
+      ? Math.tan(Math.atan(tanV) + marginRad) : tanV;
+    var normH = Math.sqrt(1 + cullTanH*cullTanH);
+    var normV = Math.sqrt(1 + cullTanV*cullTanV);
+    var planeNorms = [1, 1, normH, normH, normV, normV];
+
+    function sphereVisible(centerCam, r){
+      var gs = planeGs(centerCam, cullTanH, cullTanV);
+      for (var i = 0; i < 6; i++){
+        cnt.sphere++;
+        if (gs[i] / planeNorms[i] < -r) return false;
+      }
+      return true;
+    }
+    var objPass = new Array(objects.length).fill(true);
+    if (useObject){
+      for (var oi = 0; oi < objects.length; oi++){
+        objPass[oi] = sphereVisible(toCam(objects[oi].center), objects[oi].radius);
+      }
+    }
+
+    var polys = collectPolys ? [] : null;
+
+    /* stage 2: clip, project, rasterize */
+    for (var ti = 0; ti < tris.length; ti++){
+      var tri = tris[ti];
+      if (useObject && !objPass[tri.obj]) continue;
+      if (mode === "tri" && !sphereVisible(toCam(tri.cen), tri.radius)) continue;
+      cnt.submitted++;
+
+      var poly = [toCam(tri.v[0]), toCam(tri.v[1]), toCam(tri.v[2])];
+      var empty = false;
+      for (var pl = 0; pl < 6 && !empty; pl++){
+        var gsAll = poly.map(function(p){ return planeGs(p, tanH, tanV)[pl]; });
+        cnt.clip += poly.length;
+        var allIn = true, allOut = true;
+        gsAll.forEach(function(g){ if (g < 0) allIn = false; else allOut = false; });
+        if (allOut){ empty = true; break; }
+        if (allIn) continue;
+        var next = [];
+        for (var e = 0; e < poly.length; e++){
+          var cur = poly[e], prv = poly[(e + poly.length - 1) % poly.length];
+          var gCur = gsAll[e], gPrv = gsAll[(e + poly.length - 1) % poly.length];
+          if (gCur >= 0){
+            if (gPrv < 0){
+              var s = gPrv / (gPrv - gCur);
+              next.push([prv[0]+(cur[0]-prv[0])*s, prv[1]+(cur[1]-prv[1])*s, prv[2]+(cur[2]-prv[2])*s]);
+            }
+            next.push(cur);
+          } else if (gPrv >= 0){
+            var s2 = gPrv / (gPrv - gCur);
+            next.push([prv[0]+(cur[0]-prv[0])*s2, prv[1]+(cur[1]-prv[1])*s2, prv[2]+(cur[2]-prv[2])*s2]);
+          }
+        }
+        poly = next;
+        if (!poly.length) empty = true;
+      }
+      if (empty) continue;
+      cnt.drawnTris++;
+
+      var scr = poly.map(function(p){
+        return [W/2 + fpx * p[0]/p[2], H/2 - fpx * p[1]/p[2], 1/p[2]];
+      });
+      if (polys) polys.push(scr);
+
+      for (var fi = 1; fi + 1 < scr.length; fi++){
+        raster(scr[0], scr[fi], scr[fi+1], tri.rgb);
+      }
+    }
+
+    function raster(a, b, c, rgb){
+      var minX = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+      var maxX = Math.min(W-1, Math.ceil(Math.max(a[0], b[0], c[0])));
+      var minY = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+      var maxY = Math.min(H-1, Math.ceil(Math.max(a[1], b[1], c[1])));
+      if (minX > maxX || minY > maxY) return;
+      var area = (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
+      if (area === 0) return;
+      for (var py = minY; py <= maxY; py++){
+        for (var px = minX; px <= maxX; px++){
+          var x = px + 0.5, yy = py + 0.5;
+          var w0 = ((b[0]-x)*(c[1]-yy) - (b[1]-yy)*(c[0]-x)) / area;
+          var w1 = ((c[0]-x)*(a[1]-yy) - (c[1]-yy)*(a[0]-x)) / area;
+          var w2 = 1 - w0 - w1;
+          if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+          cnt.frag++;
+          var invD = w0*a[2] + w1*b[2] + w2*c[2];
+          var dep = 1 / invD;
+          var idx = py*W + px;
+          if (dep >= depth[idx]) continue;
+          depth[idx] = dep;
+          cnt.shade++;
+          var fogT = Math.min(1, Math.max(0, (dep - 22) / 48));
+          fb[idx] = pack(
+            rgb[0] + (FOG[0]-rgb[0])*fogT,
+            rgb[1] + (FOG[1]-rgb[1])*fogT,
+            rgb[2] + (FOG[2]-rgb[2])*fogT
+          );
+        }
+      }
+    }
+
+    var hash = 0x811c9dc5;
+    for (var hi = 0; hi < fb.length; hi++){
+      hash ^= fb[hi] & 0xffff; hash = Math.imul(hash, 0x01000193);
+      hash ^= fb[hi] >>> 16;   hash = Math.imul(hash, 0x01000193);
+    }
+    return {fb:fb, cnt:cnt, polys:polys, objPass:objPass,
+            hash:("0000000" + (hash>>>0).toString(16)).slice(-8)};
+  }
+
+  function diffCount(a, b){
+    var n = 0;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) n++;
+    return n;
+  }
+
+  /* ---------- display ---------- */
+  var view = document.getElementById("view");
+  var vctx = view.getContext("2d");
+  var off = document.createElement("canvas");
+  var map = document.getElementById("map");
+  var mctx = map.getContext("2d");
+  var timeEma = {};
+
+  function fmt(n){ return n.toLocaleString("ja-JP"); }
+  function pct(part, whole){
+    if (!whole) return "–";
+    return (100 * (1 - part/whole)).toFixed(1) + "%減";
+  }
+
+  function drawView(result){
+    var W = state.W, H = state.H;
+    off.width = W; off.height = H;
+    var img = new ImageData(new Uint8ClampedArray(result.fb.buffer), W, H);
+    off.getContext("2d").putImageData(img, 0, 0);
+    vctx.imageSmoothingEnabled = false;
+    vctx.clearRect(0, 0, view.width, view.height);
+    vctx.drawImage(off, 0, 0, view.width, view.height);
+    if (state.wire && result.polys){
+      var sx = view.width / W, sy = view.height / H;
+      vctx.strokeStyle = "rgba(10,30,45,0.35)";
+      vctx.lineWidth = 1;
+      vctx.beginPath();
+      result.polys.forEach(function(poly){
+        poly.forEach(function(p, i){
+          if (i === 0) vctx.moveTo(p[0]*sx, p[1]*sy);
+          else vctx.lineTo(p[0]*sx, p[1]*sy);
+        });
+        vctx.closePath();
+      });
+      vctx.stroke();
+    }
+  }
+
+  function drawMap(results){
+    var S = map.width, cx = S/2, cy = S/2;
+    var scale = (S/2 - 26) / 64;
+    mctx.fillStyle = "#0f1d29";
+    mctx.fillRect(0, 0, S, S);
+    mctx.strokeStyle = "rgba(140,180,200,0.16)";
+    mctx.lineWidth = 1;
+    [16, 32, 48, 64].forEach(function(r){
+      mctx.beginPath(); mctx.arc(cx, cy, r*scale, 0, Math.PI*2); mctx.stroke();
+    });
+    mctx.fillStyle = "rgba(200,225,238,0.65)";
+    mctx.font = "600 22px 'IBM Plex Mono', monospace";
+    mctx.textAlign = "center";
+    mctx.fillText("N", cx, 30);
+
+    var yaw = state.yaw * Math.PI/180;
+    var halfFov = state.fov * Math.PI/360;
+    var marginRad = state.margin * Math.PI/180;
+    /* map angle: north (-z) is up; direction angle in canvas coords */
+    function wedge(half, fill, stroke, dash){
+      var a0 = -Math.PI/2 + yaw - half, a1 = -Math.PI/2 + yaw + half;
+      mctx.beginPath();
+      mctx.moveTo(cx, cy);
+      mctx.arc(cx, cy, 64*scale, a0, a1);
+      mctx.closePath();
+      if (fill){ mctx.fillStyle = fill; mctx.fill(); }
+      if (stroke){
+        mctx.strokeStyle = stroke; mctx.lineWidth = 2;
+        mctx.setLineDash(dash || []);
+        mctx.stroke(); mctx.setLineDash([]);
+      }
+    }
+    if (state.margin > 0) wedge(halfFov + marginRad, null, "rgba(240,161,60,0.8)", [7,6]);
+    wedge(halfFov, "rgba(43,179,191,0.14)", "rgba(43,179,191,0.75)");
+
+    /* object status: in exact frustum? submitted by selected mode? */
+    var sel = results[state.mode];
+    var exact = results.object; /* object-mode pass = exact frustum test */
+    objects.forEach(function(o, i){
+      var submitted = state.mode === "none" ? true : sel.objPass[i];
+      var inFrustum = exact.objPass[i];
+      mctx.save();
+      mctx.translate(cx + o.cx*scale, cy + o.cz*scale);
+      mctx.rotate(-o.rot);
+      var w = Math.max(3, o.w*scale), d = Math.max(3, o.d*scale);
+      if (!submitted){
+        mctx.fillStyle = "rgba(120,140,155,0.35)";
+      } else if (inFrustum){
+        mctx.fillStyle = "#2bb3bf";
+      } else {
+        mctx.fillStyle = "#f0a13c";
+      }
+      mctx.fillRect(-w/2, -d/2, w, d);
+      mctx.restore();
+    });
+
+    /* camera marker */
+    mctx.save();
+    mctx.translate(cx, cy);
+    mctx.rotate(yaw);
+    mctx.fillStyle = "#ffffff";
+    mctx.beginPath();
+    mctx.moveTo(0, -15); mctx.lineTo(9, 11); mctx.lineTo(-9, 11);
+    mctx.closePath(); mctx.fill();
+    mctx.restore();
+  }
+
+  function update(){
+    var results = {};
+    MODES.forEach(function(m){
+      var t0 = performance.now();
+      results[m.id] = render(m.id, m.id === state.mode);
+      var dt = performance.now() - t0;
+      timeEma[m.id] = timeEma[m.id] === undefined ? dt : timeEma[m.id]*0.75 + dt*0.25;
+    });
+    var base = results.none;
+    MODES.forEach(function(m){
+      results[m.id].diff = diffCount(results[m.id].fb, base.fb);
+    });
+    var sel = results[state.mode];
+
+    drawView(sel);
+    drawMap(results);
+
+    var modeLabel = MODES.filter(function(m){ return m.id === state.mode; })[0].label;
+    document.getElementById("viewMode").textContent = modeLabel;
+    var badge = document.getElementById("diffBadge");
+    badge.textContent = sel.diff === 0 ? "カリングなしと差分 0 px ✓" : "差分 " + fmt(sel.diff) + " px";
+    badge.style.color = sel.diff === 0 ? "#b9f0cd" : "#ffb3a7";
+
+    document.getElementById("stSubmitted").textContent = fmt(sel.cnt.submitted);
+    document.getElementById("stSubmittedSub").innerHTML =
+      "全" + fmt(base.cnt.submitted) + "中 ・ <b>" + pct(sel.cnt.submitted, base.cnt.submitted) + "</b>";
+    document.getElementById("stBar").style.width =
+      (base.cnt.submitted ? 100*sel.cnt.submitted/base.cnt.submitted : 0) + "%";
+    document.getElementById("stClip").textContent = fmt(sel.cnt.clip);
+    document.getElementById("stClipSub").innerHTML =
+      "カリングなし比 <b>" + pct(sel.cnt.clip, base.cnt.clip) + "</b>";
+    document.getElementById("stFrag").textContent = fmt(sel.cnt.frag);
+    document.getElementById("stShade").textContent = fmt(sel.cnt.shade);
+    document.getElementById("stTime").textContent = timeEma[state.mode].toFixed(1) + " ms";
+    document.getElementById("stHash").textContent = "#" + sel.hash;
+    document.getElementById("stDiff").innerHTML = sel.diff === 0
+      ? "<b>カリングなしと完全一致</b>"
+      : "差分 " + fmt(sel.diff) + " px";
+
+    document.getElementById("cmpBody").innerHTML = MODES.map(function(m){
+      var r = results[m.id];
+      return "<tr" + (m.id === state.mode ? ' class="sel"' : "") + ">" +
+        "<td>" + m.label + "</td>" +
+        '<td class="num hide-s">' + fmt(r.cnt.sphere) + "</td>" +
+        '<td class="num">' + fmt(r.cnt.submitted) + "</td>" +
+        '<td class="num">' + fmt(r.cnt.clip) + "</td>" +
+        '<td class="num hide-s">' + fmt(r.cnt.frag) + "</td>" +
+        '<td class="' + (r.diff === 0 ? "ok" : "ng") + '">' +
+          (r.diff === 0 ? "0 px ✓" : fmt(r.diff) + " px") + "</td></tr>";
+    }).join("");
+  }
+
+  /* ---------- controls ---------- */
+  function $(id){ return document.getElementById(id); }
+  function syncLabels(){
+    $("yawOut").textContent = Math.round(((state.yaw % 360) + 360) % 360) + "°";
+    $("pitchOut").textContent = (state.pitch < 0 ? "−" + Math.abs(state.pitch) : state.pitch) + "°";
+    $("fovOut").textContent = state.fov + "°";
+    $("marginOut").textContent = state.margin.toFixed(1) + "°";
+  }
+  $("yaw").addEventListener("input", function(e){ state.yaw = +e.target.value; syncLabels(); update(); });
+  $("pitch").addEventListener("input", function(e){ state.pitch = +e.target.value; syncLabels(); update(); });
+  $("fov").addEventListener("input", function(e){ state.fov = +e.target.value; syncLabels(); update(); });
+  $("margin").addEventListener("input", function(e){ state.margin = +e.target.value; syncLabels(); update(); });
+
+  $("modeSeg").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    state.mode = btn.getAttribute("data-mode");
+    Array.prototype.forEach.call(this.querySelectorAll("button"), function(b){
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+    update();
+  });
+  function setMode(mode){
+    state.mode = mode;
+    Array.prototype.forEach.call($("modeSeg").querySelectorAll("button"), function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false");
+    });
+  }
+
+  var rotateBtn = $("rotateBtn");
+  rotateBtn.setAttribute("aria-pressed", state.rotate ? "true" : "false");
+  rotateBtn.addEventListener("click", function(){
+    state.rotate = !state.rotate;
+    this.setAttribute("aria-pressed", state.rotate ? "true" : "false");
+  });
+  $("wireBtn").addEventListener("click", function(){
+    state.wire = !state.wire;
+    this.setAttribute("aria-pressed", state.wire ? "true" : "false");
+    update();
+  });
+  $("seedBtn").addEventListener("click", function(){
+    state.seed += 1;
+    buildScene(state.seed);
+    $("chipSeed").textContent = state.seed;
+    update();
+  });
+  $("resSel").addEventListener("change", function(e){
+    var parts = e.target.value.split("x");
+    state.W = +parts[0]; state.H = +parts[1];
+    $("chipRes").textContent = state.W + "×" + state.H;
+    update();
+  });
+
+  /* drag to look around */
+  var dragging = false, lastX = 0, lastY = 0;
+  view.addEventListener("pointerdown", function(e){
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    view.setPointerCapture(e.pointerId);
+  });
+  view.addEventListener("pointermove", function(e){
+    if (!dragging) return;
+    state.yaw = (state.yaw + (e.clientX - lastX) * 0.3 + 360) % 360;
+    state.pitch = Math.max(-25, Math.min(25, state.pitch + (e.clientY - lastY) * 0.15));
+    lastX = e.clientX; lastY = e.clientY;
+    $("yaw").value = Math.round(state.yaw);
+    $("pitch").value = Math.round(state.pitch);
+    syncLabels(); update();
+  });
+  ["pointerup","pointercancel"].forEach(function(ev){
+    view.addEventListener(ev, function(){ dragging = false; });
+  });
+
+  /* tap map to face that direction */
+  map.addEventListener("pointerdown", function(e){
+    var rect = map.getBoundingClientRect();
+    var dx = (e.clientX - rect.left) / rect.width - 0.5;
+    var dy = (e.clientY - rect.top) / rect.height - 0.5;
+    if (Math.hypot(dx, dy) < 0.03) return;
+    state.yaw = (Math.atan2(dx, -dy) * 180/Math.PI + 360) % 360;
+    $("yaw").value = Math.round(state.yaw);
+    syncLabels(); update();
+  });
+
+  /* latency -> margin */
+  function syncLatency(){
+    var omega = +$("omega").value, lat = +$("latency").value;
+    $("omegaOut").textContent = omega + "°/s";
+    $("latencyOut").textContent = lat + " ms";
+    var deg = omega * lat / 1000;
+    $("latOut").textContent = deg.toFixed(1) + "°";
+    return deg;
+  }
+  $("omega").addEventListener("input", syncLatency);
+  $("latency").addEventListener("input", syncLatency);
+  $("applyMargin").addEventListener("click", function(){
+    var deg = Math.min(20, Math.round(syncLatency() * 2) / 2);
+    state.margin = deg;
+    $("margin").value = deg;
+    setMode("margin");
+    syncLabels(); update();
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  /* ---------- init + auto rotate ---------- */
+  buildScene(state.seed);
+  $("chipObj").textContent = fmt(objects.length);
+  $("chipTri").textContent = fmt(tris.length);
+  syncLabels(); syncLatency();
+  update();
+
+  var lastT = performance.now();
+  function loop(now){
+    var dt = Math.min(0.1, (now - lastT) / 1000);
+    lastT = now;
+    if (state.rotate && !dragging && !document.hidden){
+      state.yaw = (state.yaw + dt * 7) % 360;
+      $("yaw").value = Math.round(state.yaw);
+      syncLabels();
+      update();
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
