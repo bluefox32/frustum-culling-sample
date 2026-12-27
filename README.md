@@ -6,6 +6,7 @@
 
 - `index.html` — ブラウザで動く対話型描画サンプル
 - `culling_workload.py` — NumPyだけを使う処理量・出力一致の測定サンプル
+- `LICENSE` — MITライセンス
 
 ## HTML sample
 
@@ -31,3 +32,7 @@ python3 culling_workload.py
 ## Scope
 
 影、反射、透明物体、グローバルイルミネーションのように、画角外から最終画素へ寄与する要素は含みません。その条件では、視錐台外と判定された三角形は最終画素へ寄与しないため、カリング前後で出力が一致します。
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
